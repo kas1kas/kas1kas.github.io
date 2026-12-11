@@ -123,7 +123,7 @@ MD4 = 239
 
 [weather]
 enabled          = true
-location         = "Speelheide"
-lat              = 51.506701
-lon              = 5.404094
+location         = "somewhere"
+lat              = 51.5
+lon              = 5.4
 update_interval  = 60
