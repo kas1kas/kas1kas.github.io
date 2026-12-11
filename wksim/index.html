@@ -40,7 +40,12 @@ body.only .col.wide{width:auto}body.only #cv{width:min(98vw,calc(90vh*var(--ar))
   <div class="row"><label>Auto-dark</label><input type="checkbox" id="ad"> threshold lux <input type="number" id="adt" step=".05" style="max-width:80px"></div>
   <div class="row"><label>Live weather</label><input type="checkbox" id="lw"> Open-Meteo &nbsp;<label style="min-width:0"><input type="checkbox" id="rb"> apply LED brightness</label>&nbsp;<label style="min-width:0"><input type="checkbox" id="sl" checked> letters</label></div>
  </div>
-
+ <div class="card closed"><h3>Config files (TOML, same as on the Pi)</h3>
+  <div>config_gen.toml</div><textarea id="tg" spellcheck="false"></textarea>
+  <div>config_loc.toml</div><textarea id="tl" spellcheck="false"></textarea>
+  <div class="row"><button id="bap">Apply &amp; restart</button><button id="bld">Load files…</button><button id="dg">Save gen</button><button id="dl">Save loc</button></div>
+  <input type="file" id="fi" multiple accept=".toml,.txt" hidden><div id="msg"></div></div>
+</div>
 <script>
 const $=i=>document.getElementById(i),T=()=>Date.now()/1000,ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),ru=(a,b)=>a+Math.random()*(b-a);
 // ---------- minimal TOML parser (subset used by config_gen/config_loc) ----------
