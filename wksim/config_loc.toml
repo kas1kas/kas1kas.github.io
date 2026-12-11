@@ -19,8 +19,8 @@ woordklok = "Web"
 # ── Language ──────────────────────────────────────────────────────────────────
 # Uncomment ONE line:
 
-  language = "NL"       # Dutch
-# language = "EN"       # English
+#  language = "NL"       # Dutch
+ language = "EN"       # English
 
 
 # ── LED data pin ──────────────────────────────────────────────────────────────
@@ -123,7 +123,7 @@ MD4 = 239
 
 [weather]
 enabled          = true
-location         = "somewhere"
-lat              = 51.5
-lon              = 5.4
+location         = "Amsterdam"
+lat              = 52.372332
+lon              = 4.900270
 update_interval  = 60
