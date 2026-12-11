@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Woordklok Control (browser)</title>
+<style>
+body{font:14px 'Segoe UI',sans-serif;background:#2b2d42;margin:0;padding:14px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:flex-start;color:#2b2d42}
+.col{display:flex;flex-direction:column;gap:12px;width:400px;max-width:100%}.wide{width:560px}
+.card{background:#fff;border-radius:16px;padding:12px 14px}.card h3{margin:0 0 8px;color:#7209b7;font-size:1rem}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}.row label{min-width:105px;font-weight:600}
+select,input[type=number],input[type=time]{flex:1;padding:6px;border:2px solid #4361ee;border-radius:8px}input[type=range]{flex:1;min-width:0;width:0}.card{overflow:hidden}.row.w label{min-width:62px}.row{flex-wrap:wrap}.row.w{flex-wrap:nowrap}
+#cv{width:100%;--ar:1;border-radius:12px;display:block}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:linear-gradient(135deg,#4361ee,#7209b7);border-radius:10px;padding:8px;color:#fff;text-align:right}
+.grid small{display:block;opacity:.7;font-size:.65rem}textarea{width:100%;height:120px;font:11px monospace;box-sizing:border-box}
+button{padding:5px 9px;border-radius:8px;border:0;background:#4361ee;color:#fff;cursor:pointer}#msg{color:#c00;font-size:12px;white-space:pre-wrap}
+.f{font-size:.75rem;color:#8d99ae;text-align:center}.st{font-weight:600;margin:8px 0 4px;color:#7209b7}.st span{font-size:.7rem;font-weight:500;opacity:.7;margin-left:6px}
+.card h3{cursor:pointer;user-select:none}.card h3::after{content:' ▾';opacity:.4}.card.closed>:not(h3){display:none}
+.tb{display:flex;gap:8px;justify-content:center;transition:opacity .3s}.tb button{background:#7209b7}
+body.only .card,body.only .col:not(.wide){display:none}body.only{padding:6px;justify-content:center;align-items:center;min-height:100vh;box-sizing:border-box}
+body.only .col.wide{width:auto}body.only #cv{width:min(98vw,calc(90vh*var(--ar)));margin:auto}body.only .tb{opacity:.15}body.only .tb:hover{opacity:1}
+</style></head><body>
+<div class="col wide">
+ <div class="tb"><button id="bh">Clock only (H)</button><button id="bf">Fullscreen (F)</button><button id="po">Pop out window</button></div>
+ <canvas id="cv"></canvas>
+</div>
+<div class="col">
+ <div class="card"><h3 id="ttl">Woordklok</h3>
+  <div class="row"><label>Words colour</label><input type="color" id="col" value="#ffffff"></div>
+  <div class="row"><label>Clock Type</label><select id="fx"></select></div>
+  <div class="row"><label>Purist Mode</label><select id="pu"><option value="true">On</option><option value="false">Off</option></select></div>
+  <div class="row"><label>Language</label><select id="lg"><option value="NL">Nederlands</option><option value="EN">English</option></select></div>
+  <div class="row"><label>Bg dimming <b id="bgv"></b></label><input type="range" id="bg" min="0" max="1" step=".01"></div>
+  <div id="sgw"><div class="st">Ambient &amp; Weather<span id="wst"></span></div><div class="grid" id="sg"><div><small>Temp °C</small><b id="vt">–</b></div><div><small>Wind m/s</small><b id="vw">–</b></div><div><small>Lux</small><b id="vl">–</b></div>
+   <div><small>Rain mm/h</small><b id="vr">–</b></div><div><small>Dir</small><b id="vd">–</b></div><div><small>Bright</small><b id="vb">–</b></div></div></div>
+  <div class="f" id="ft"></div></div>
+ <div class="card"><h3>Simulator (not in the Pi UI)</h3>
+  <div class="row"><label>Time</label><select id="tm"><option value="live">Live clock</option><option value="0">Paused</option><option value="60">1 min / sec</option><option value="300">5 min / sec</option></select><input type="time" id="tt"></div>
+  <div class="row"><label>Lux <b id="luxv"></b></label><input type="range" id="lux" min="0" max="100" value="60"></div>
+  <div class="row w"><label>Temp °C</label><input type="range" id="wt" min="-20" max="40" value="28"><label>Rain</label><input type="range" id="wr" min="0" max="20" step=".5" value="5"></div>
+  <div class="row w"><label>Wind m/s</label><input type="range" id="ws" min="0" max="25" step=".5" value="5"><label>Dir°</label><input type="range" id="wd" min="0" max="359" value="270"></div>
+  <div class="row"><label>Faceplate</label><input type="color" id="fp" value="#000000"></div>
+  <div class="row"><label>Auto-dark</label><input type="checkbox" id="ad"> threshold lux <input type="number" id="adt" step=".05" style="max-width:80px"></div>
+  <div class="row"><label>Live weather</label><input type="checkbox" id="lw"> Open-Meteo &nbsp;<label style="min-width:0"><input type="checkbox" id="rb"> apply LED brightness</label>&nbsp;<label style="min-width:0"><input type="checkbox" id="sl" checked> letters</label></div>
+ </div>
+ <div class="card closed"><h3>Config files (TOML, same as on the Pi)</h3>
+  <div>config_gen.toml</div><textarea id="tg" spellcheck="false"></textarea>
+  <div>config_loc.toml</div><textarea id="tl" spellcheck="false"></textarea>
+  <div class="row"><button id="bap">Apply &amp; restart</button><button id="bld">Load files…</button><button id="dg">Save gen</button><button id="dl">Save loc</button></div>
+  <input type="file" id="fi" multiple accept=".toml,.txt" hidden><div id="msg"></div></div>
+</div>
+<script>
+const $=i=>document.getElementById(i),T=()=>Date.now()/1000,ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),ru=(a,b)=>a+Math.random()*(b-a);
+// ---------- minimal TOML parser (subset used by config_gen/config_loc) ----------
+function toml(s){let i=0,root={},cur=root;
+ const ws=()=>{while(i<s.length){if(s[i]==='#'){while(i<s.length&&s[i]!=='\n')i++}else if(/\s/.test(s[i]))i++;else break}},sp=()=>{while(s[i]===' '||s[i]==='\t')i++};
+ const str=()=>{const q=s[i++];let r='';while(s[i]!==q){if(q==='"'&&s[i]==='\\'){i++;const e=s[i++];r+=({n:'\n',t:'\t'})[e]??e}else r+=s[i++]}i++;return r};
+ const key=()=>{sp();if(s[i]==='"'||s[i]==="'")return str();const m=/^[A-Za-z0-9_-]+/.exec(s.slice(i,i+80));if(!m)throw Error('TOML: bad key near char '+i);i+=m[0].length;return m[0]};
+ const val=()=>{sp();const c=s[i];if(c==='"'||c==="'")return str();if(c==='['){i++;const a=[];for(;;){ws();if(s[i]===']'){i++;return a}a.push(val());ws();if(s[i]===',')i++}}
+  const m=/^(true|false|[+-]?[\d_]+(\.[\d_]+)?([eE][+-]?\d+)?)/.exec(s.slice(i,i+40));if(!m)throw Error('TOML: bad value near char '+i);i+=m[0].length;return m[0]==='true'?true:m[0]==='false'?false:parseFloat(m[0].replace(/_/g,''))};
+ while(ws(),i<s.length){if(s[i]==='['){i++;cur=root;for(;;){const k=key();cur=cur[k]??(cur[k]={});sp();if(s[i]==='.'){i++;continue}break}sp();i++}else{const k=key();sp();i++;cur[k]=val()}}
+ return root}
+function merge(g,l){l={...l};const w=l.weather||{};delete l.weather;Object.assign(l,{WEATHER_ENABLED:w.enabled??false,WEATHER_LOCATION:w.location??'none',WEATHER_LAT:w.lat??5,WEATHER_LON:w.lon??5,WEATHER_UPDATE_INTERVAL:w.update_interval??900});
+ const u={};for(const k in l)u[k.toUpperCase()]=l[k];return{...g,...u}}
+// ---------- wiring.py ----------
+const HB=[102,90,79,68,57,46,35,24,13,1],HW={'11x10V':['v',114],'11x10H':['h',114],'16x16V':['m',256]};
+const WV=(x,y)=>x%2==0?102-(x>>1)*20+y:101-(x>>1)*20-y,WH=(x,y)=>y%2==0?HB[y]+x:HB[y]+10-x,P16=(x,y)=>{const c=15-x,b=c*16;return c%2==0?b+15-y:b+y};
+const wiring=n=>n=='m'?{word:(x,y)=>P16(x+3,y+3),panel:P16,dims:[16,16],off:3}:{word:n=='v'?WV:WH,panel:n=='v'?WV:WH,dims:[11,10],off:0};
+const DOTPOS={'11x10V':{0:[12,11],1:[12,0],112:[0,11],113:[0,0]},'11x10H':{0:[12,11],12:[0,11],101:[0,0],113:[12,0]}}; // led index -> corner (front view)
+// ---------- effects ----------
+const dims=c=>c.full?c.w.dims:[11,10],clear=c=>{const[a,b]=dims(c);for(let x=0;x<a;x++)for(let y=0;y<b;y++)c.xy(x,y,[0,0,0])};
+const over=(c,l,d)=>{const a=c.letter,b=c.dot;c.letter=l;c.dot=d;c.update();c.letter=a;c.dot=b};
+const dim=(c,f)=>f>=1?c:[c[0]*f|0,c[1]*f|0,c[2]*f|0];
+function mkEffects(c){const F={},wh=[255,255,255];
+ F.normal={name:'Normal',draw(){clear(c);c.update()}};
+ let dl=0,di=0;F.dark={name:'Dark Mode',draw(){const n=T();if(n-dl<c.interval)return;dl=n;if(!Object.keys(c.dots).length)return;
+  for(let i=0;i<c.n;i++)c.set(i,[0,0,0]);c.set((c.dots[c.order[di]]??0)-1,c.dotDark);di=(di+1)%4}};
+ {let dr=[],last=0;const mk=()=>dr.push({col:ri(0,dims(c)[0]-1),row:-ri(5,15),sp:ru(1,3),br:ru(.5,1)});for(let i=0;i<dims(c)[0];i++)mk();
+  F.matrix={name:'the Matrix',draw(){const n=T();if(n-last<.1)return;last=n;const[co,ro]=dims(c);clear(c);
+   for(const p of dr){p.row+=p.sp*.5;for(let i=0;i<8;i++){const y=Math.trunc(p.row-i);if(y>=0&&y<ro)c.xy(p.col,y,[0,Math.trunc(255*p.br*Math.max(0,1-i/8)),0])}
+    if(p.row-8>ro){p.row=-ri(5,15);p.col=ri(0,co-1);p.sp=ru(1,3);p.br=ru(.5,1)}}over(c,wh,wh)}}}
+ {let last=0;F.oeteldonk={name:'Oeteldonk',draw(){const n=T();if(n-last<.05)return;last=n;const[co,ro]=dims(c);clear(c);const b=Math.floor(ro/3),m=b+ro%3;
+  for(let x=0;x<co;x++)for(let y=0;y<ro;y++)c.xy(x,y,y<b?[255,0,0]:y<b+m?[255,255,255]:[255,215,0]);over(c,[5,255,225],[5,255,225])}}}
+ const kw=p=>{p&=255;return p<85?[p*3,255-p*3,0]:p<170?(p-=85,[255-p*3,0,p*3]):(p-=170,[0,p*3,255-p*3])};
+ for(const[id,nm,pat]of[['rainbow_diagonal','Rainbow Diagonal',0],['rainbow_spiral','Rainbow Spiral',1]]){let j=0,last=0;
+  F[id]={name:nm,draw(){const n=T();if(n-last<.01)return;last=n;clear(c);const[co,ro]=dims(c),cx=(co-1)/2,cy=(ro-1)/2;
+   for(let x=0;x<co;x++)for(let y=0;y<ro;y++){let k;if(pat==0)k=(x*y+j)&255;else{const dx=x-cx,dy=y-cy;k=Math.trunc(Math.atan2(dy,dx)/Math.PI*128+Math.hypot(dx,dy)*5+j)&255}
+    c.xy(x,y,dim(kw(k),c.bgf))}c.update();j=(j+1)%1280}}}
+ {let last=0;const tint=c.rand,R={blue:[[29,69],[31,71],[105,245]],orange:[[100,155],[20,40],[0,2]],red:[[200,255],[0,50],[0,50]],green:[[0,50],[200,255],[0,50]],purple:[[150,255],[0,50],[150,255]]}[tint]||[[0,255],[0,255],[0,255]];
+  F.random={name:'Random',draw(){const n=T();if(n-last<.02)return;last=n;const[co,ro]=dims(c);c.xy(ri(0,co-1),ri(0,ro-1),dim(R.map(r=>ri(r[0],r[1])),c.bgf));c.update()}}}
+ {const TS=[[-20,[128,0,255]],[-15,[96,0,255]],[-10,[64,0,255]],[-5,[32,0,255]],[0,[0,0,255]],[5,[0,255,0]],[10,[85,255,0]],[15,[170,255,0]],[20,[255,255,0]],[25,[255,100,0]],[30,[255,50,0]],[35,[255,0,0]],[39,[255,0,64]]];
+  const DV={N:[0,1],NE:[.707,.707],E:[1,0],SE:[.707,-.707],S:[0,-1],SW:[-.707,-.707],W:[-1,0],NW:[-.707,.707]};
+  const tc=t=>{if(t<=TS[0][0])return TS[0][1];if(t>=TS[12][0])return TS[12][1];for(let i=0;i<12;i++){const[t1,a]=TS[i],[t2,b]=TS[i+1];if(t>=t1&&t<=t2){const f=(t-t1)/(t2-t1);return a.map((v,k)=>Math.trunc(v+f*(b[k]-v)))}}return[0,0,0]};
+  const dv=d=>{d=((d%360)+360)%360;return DV[d<22.5||d>=337.5?'N':d<67.5?'NE':d<112.5?'E':d<157.5?'SE':d<202.5?'S':d<247.5?'SW':d<292.5?'W':'NW']};
+  let off=0,lt=T(),drops=[];
+  F.weather={name:'Weather',draw(){const n=T(),dt=Math.min(n-lt,.1);lt=n;const[co,ro]=dims(c),bc=tc(c.temp),[dx,dy]=dv(c.dir);off+=c.wind*dt;
+   for(let x=0;x<co;x++)for(let y=0;y<ro;y++){const s=Math.sin(2*Math.PI*((x*dx+y*dy-off)/9)),f=(1-.6*Math.pow(.5+.5*s,5))*c.bgf;c.xy(x,y,bc.map(v=>Math.max(0,Math.min(255,Math.trunc(v*f)))))}
+   if(c.rain>0){const dc=(c.temp<=3?[255,255,255]:[0,140,255]).map(v=>Math.max(0,Math.min(255,Math.trunc(v*c.bgf)))),sp=Math.min(c.rain*.15*dt,.5);for(let col=0;col<co;col++)if(Math.random()<sp)drops.push({col,row:0,sp:ru(1.5,3.5)});
+    drops=drops.filter(d=>{d.row+=d.sp*dt;if(d.row<ro){c.xy(d.col,Math.trunc(d.row),dc);return true}return false}).slice(0,150)}
+   over(c,wh,wh)}}}
+ return F}
+// ---------- WordClock (wk.py) ----------
+class Clock{
+ constructor(C){let hw=C.HARDWARE||'11x10V';if(!HW[hw]&&hw!='16x16'){console.warn('Unknown HARDWARE',hw);hw='11x10V'}if(hw=='16x16')hw='16x16V';
+  const g=(k,d)=>C[k]??d;this.cfg=C;this.hw=hw;this.n=HW[hw][1];this.w=wiring(HW[hw][0]);this.dots=(C.MINUTE_DOTS||{})[hw]||{};this.order=['MD1','MD2','MD3','MD4'];
+  this.name=g('WOORDKLOK','');this.purist=g('PURIST',true);this.full=g('EFFECT_FULL_PANEL',true);this.interval=g('LIGHT_INTERVAL',1);this.lang=g('LANGUAGE','NL');
+  this.B=this.lastB=g('DEF_BRIGHTNESS',10);this.bgf=g('BG_BRIGHTNESS_FACTOR',.9);this.bg=g('BACKGROUND_COLOR',[0,0,0]);this.letter=g('LETTER_ACTIVE_COLOR',[255,255,255]);
+  this.dot=g('DOT_ACTIVE_COLOR',[255,255,255]);this.dotOff=g('DOT_INACTIVE_COLOR',[0,0,0]);this.dotDark=g('DOT_DARK_COLOR',[100,0,0]);this.rand=g('RAND_COLOR','blue');
+  this.sensor=String(g('SENSOR','none')).toLowerCase()!='none';this.wOn=g('WEATHER_ENABLED',false);this.loc=g('WEATHER_LOCATION','none');this.lat=+g('WEATHER_LAT',5);this.lon=+g('WEATHER_LON',5);this.wInt=g('WEATHER_UPDATE_INTERVAL',120);
+  this.scale=g('SENSOR_SCALE',1);const lut=g('LUT',[[0,0],[100,255]]);if(lut.length<2)throw Error('LUT must have at least 2 entries');this.lin=lut.map(r=>r[0]);this.lout=lut.map(r=>r[1]);
+  this.lux=-1;this.temp=28;this.rain=5;this.wind=5;this.dir=270;this.src='manual';this.ad=g('AUTO_DARK_ENABLED',false);this.adT=+g('AUTO_DARK_THRESHOLD',2);this.adH=+g('AUTO_DARK_HYSTERESIS',.1);this.adOn=false;this.pre=null;
+  this.leds=Array.from({length:this.n},()=>[0,0,0]);this.now=()=>new Date();this.lastLux=0;this.simLux=1;this.liveW=this.wOn;this.wActive=false;this.paused=true;this.wUpdated=null;this.lastTry=0;this.back=this.wInt;this.quick=3;this.fx=mkEffects(this);
+  const d=g('DEFAULT_EFFECT','normal');this.cur=this.fx[d]?d:'normal'}
+ set(i,c){if(i>=0&&i<this.n)this.leds[i]=[c[0]|0,c[1]|0,c[2]|0]}
+ xy(x,y,c){if(this.full){const[co,ro]=this.w.dims;if(x<0||x>=co||y<0||y>=ro)return;this.set(this.w.panel(co-1-x,y),c)}else{if(x<0||x>=11||y<0||y>=10)return;this.set(this.w.word(10-x,y),c)}}
+ clearAll(){for(let i=0;i<this.n;i++)this.set(i,this.bg)}
+ setEffect(id){if(!this.fx[id])return false;this.cur=id;this.updateWx();this.clearAll();this.fx[id].draw();return true}
+ act(w){const r=this.cfg.WORDS[this.lang]?.[w];if(!r)return;for(let i=r[0];i<=r[1];i++){const k=i-1;this.set(this.w.word(k%11,Math.floor(k/11)),this.letter)}}
+ update(){const C=this.cfg,L=this.lang,d=this.now(),h=d.getHours()%12||12,m=d.getMinutes(),inside=this.full&&(this.w.dims[0]!=11||this.w.dims[1]!=10);
+  this.order.forEach((k,i)=>{const led=(this.dots[k]??0)-1;if(led<0)return;if(m%5>=i+1)this.set(led,this.dot);else if(!inside)this.set(led,this.dotOff)});
+  const blk=Math.floor(m/5);let ah=h;if(!this.purist)for(const w of C.IT_IS[L])this.act(w);if(blk>=C.MIN_BLOCK_CHECK[L]){ah=h%12+1;if(ah==13)ah=1}
+  const mb=C.MINUTE_BLOCKS[L]?.[blk];if(mb){mb.forEach(w=>this.act(w));this.act(C.HOUR_WORDS[L][ah-1])}}
+ brightness(raw){let lux=raw*this.scale;const a=this.lin,b=this.lout;lux=Math.max(a[0],Math.min(lux,a[a.length-1]));let idx=a.filter(v=>v<=lux).length-1;idx=Math.max(0,Math.min(idx,a.length-2));
+  const x0=a[idx],x1=a[idx+1],y0=b[idx],y1=b[idx+1];this.lastB=(x1==x0||lux>=x1)?y1:y0+(y1-y0)*(lux-x0)/(x1-x0);this.B=Math.trunc(this.lastB)}
+ autoDark(){if(!this.ad||!this.fx.dark||this.lux<0)return;const on=this.adT-this.adH,off=this.adT+this.adH;
+  if(!this.adOn&&this.lux<on){this.pre=this.cur;this.adOn=true;this.setEffect('dark')}else if(this.adOn&&this.lux>=off){this.adOn=false;this.setEffect(this.pre||this.cfg.DEFAULT_EFFECT||'normal')}}
+ tick(){const n=T();if(this.sensor&&n-this.lastLux>=this.interval){this.lux=this.simLux;this.lastLux=n;this.brightness(this.lux);this.autoDark()}this.fx[this.cur]?.draw()}
+ async fetchW(){const base={latitude:this.lat,longitude:this.lon,current:'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m',wind_speed_unit:'ms',timezone:'auto'};
+  for(const m of['knmi_harmonie_arome_netherlands','icon_d2','icon_eu',null]){if(!this.wActive)return false;try{const p=new URLSearchParams(base);if(m)p.set('models',m);const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p);if(!r.ok)throw 0;const c=(await r.json()).current;if(!c)throw 0;
+   this.temp=+(c.temperature_2m??this.temp);this.rain=+(c.precipitation??this.rain);this.wind=+(c.wind_speed_10m??this.wind);this.dir=+(c.wind_direction_10m??this.dir);this.src='open-meteo:'+(m||'default');this.wUpdated=Date.now();return true}catch(e){}}return false}
+ isWx(id){const l=this.cfg.WEATHER_EFFECT_IDS;return Array.isArray(l)?l.includes(id):String(id).toLowerCase().includes('weather')}
+ updateWx(){if(!this.wOn)return;const want=this.isWx(this.cur);if(want===this.wActive)return;this.wActive=want;this.paused=!want;clearTimeout(this.wt);if(want)this.pollW(Math.max(0,5000-(Date.now()-this.lastTry)))}
+ pollW(ms){clearTimeout(this.wt);this.wt=setTimeout(async()=>{if(this.dead||!this.wActive)return;this.lastTry=Date.now();const ok=this.liveW?await this.fetchW():true;if(this.dead||!this.wActive)return;
+  if(ok){this.back=this.wInt;this.quick=0;if(this.liveW)syncW();this.pollW(this.wInt*1000)}else if(!this.wUpdated&&this.quick>0){this.quick--;this.pollW(5000)}else{this.back=Math.min(this.back*2,1800);this.pollW(this.back*1000)}},ms)}}
+const WK_VERSION='9.0'; // git tag of the repo version this port matches
+// ---------- UI ----------
+let K,loop,sim={speed:'live',base:Date.now(),real:Date.now()};const msg=m=>$('msg').textContent=m||'';
+const simNow=()=>sim.speed==='live'?Date.now():sim.base+(Date.now()-sim.real)*sim.speed;
+const hex=c=>'#'+c.map(v=>Math.max(0,Math.min(255,v|0)).toString(16).padStart(2,'0')).join('');
+const COMP=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+function boot(){try{if(K){K.dead=true;clearTimeout(K.wt)}clearInterval(loop);
+  const C=merge(toml($('tg').value),toml($('tl').value));K=new Clock(C);K.now=()=>new Date(simNow());
+  try{localStorage.setItem('wk_g',$('tg').value);localStorage.setItem('wk_l',$('tl').value)}catch(e){}
+  $('fx').innerHTML=Object.entries(K.fx).map(([id,f])=>`<option value="${id}">${f.name}</option>`).join('');$('fx').value=K.cur;$('pu').value=String(K.purist);$('lg').value=K.lang;
+  $('col').value=hex(K.letter);$('bg').value=K.bgf;$('bgv').textContent=Math.round(K.bgf*100)+'%';$('ttl').textContent='Woordklok '+K.name;
+  $('ft').innerHTML=`${K.loc} lat: ${K.lat} lon: ${K.lon}<br>GraWoosh v${WK_VERSION} · browser simulator · ${K.hw}`;
+  $('ad').checked=K.ad;$('adt').value=K.adT;$('lw').checked=K.liveW;$('sgw').style.display=(K.sensor||K.wOn)?'':'none';$('lux').disabled=!K.sensor;
+  syncW();plate();K.simLux=luxFrom($('lux').value);K.setEffect(K.cur);loop=setInterval(()=>K.tick(),10);msg('')}catch(e){msg('Config error: '+e.message)}}
+const luxFrom=s=>s==0?0:Math.pow(10,-2+5*(s-1)/99);
+function syncW(){$('wt').value=K.temp;$('wr').value=K.rain;$('ws').value=K.wind;$('wd').value=K.dir}
+let letters=[];function plate(){const W=K.cfg.WORDS[K.lang]||{};letters=Array.from({length:110},(_,i)=>String.fromCharCode(65+(i*7919+13)%26));
+ for(const w in W){const[s,e]=W[w],t=w.replace(/\d+$/,'');if(t.length==e-s+1)for(let i=s;i<=e;i++)letters[i-1]=t[i-s]}}
+// canvas
+const LETTER_SIZE=.75; // letter height as a fraction of one LED cell (was .5) - tweak here
+const cv=$('cv'),cx=cv.getContext('2d');
+function paint(cv,cx){const small=K.w.dims[0]==11,gx=small?13:16,gy=small?12:16,o=small?1:0,cell=cv.width/gx;
+ const nh=Math.round(cell*gy);if(cv.height!=nh)cv.height=nh;const fc=[1,3,5].map(i=>parseInt(face.slice(i,i+2),16)),tg=(fc[0]+fc[1]+fc[2])/3<128?255:0,offc=m=>`rgb(${fc.map(v=>Math.round(v+(tg-v)*m)).join()})`,offL=offc(.14),offD=offc(.07);
+ cx.fillStyle=face;cx.fillRect(0,0,cv.width,cv.height);
+ const real=$('rb').checked,sc=v=>real?(v*(K.B+1))>>8:v,col=l=>{const c=K.leds[l]||[0,0,0];return[sc(c[0]),sc(c[1]),sc(c[2])]};
+ cx.textAlign='center';cx.textBaseline='middle';cx.font=`bold ${cell*LETTER_SIZE}px monospace`;
+ const[co,ro]=K.w.dims,off=K.w.off,showL=$('sl').checked;
+ const led=(px,py,c,letter)=>{const X=(px+.5)*cell,Y=(py+.5)*cell,lit=c[0]+c[1]+c[2]>0,s=`rgb(${c})`;
+  if(letter){cx.fillStyle=lit?s:offL;if(lit){cx.shadowColor=s;cx.shadowBlur=cell*.5}cx.fillText(letter,X,Y);cx.shadowBlur=0}
+  else{cx.fillStyle=lit?s:offD;cx.beginPath();cx.arc(X,Y,cell*.17,0,7);cx.fill()}};
+ for(let x=0;x<co;x++)for(let y=0;y<ro;y++){const inW=x>=off&&x<off+11&&y>=off&&y<off+10;led(x+o,y+o,col(K.w.panel(x,y)),inW&&showL?letters[(y-off)*11+x-off]:null)}
+ const dp=DOTPOS[K.hw];if(dp)for(const l in dp){const c=col(+l),[a,b]=dp[l];led(a,b,c,null);if(c[0]+c[1]+c[2]>0){cx.fillStyle=`rgb(${c})`;cx.beginPath();cx.arc((a+.5)*cell,(b+.5)*cell,cell*.1,0,7);cx.fill()}}
+ cv.style.setProperty('--ar',gx/gy)}
+function render(){if(K)paint(cv,cx);requestAnimationFrame(render)}
+cv.width=560;requestAnimationFrame(render);
+// controls
+$('col').oninput=e=>{const v=e.target.value,c=[1,3,5].map(i=>parseInt(v.slice(i,i+2),16));K.letter=c;K.dot=c};
+$('fx').onchange=e=>{K.setEffect(e.target.value);K.adOn=false};
+$('pu').onchange=e=>K.purist=e.target.value=='true';$('lg').onchange=e=>K.lang=e.target.value,plate;
+$('lg').addEventListener('change',()=>plate());
+$('bg').oninput=e=>{K.bgf=+e.target.value;$('bgv').textContent=Math.round(K.bgf*100)+'%'};
+$('lux').oninput=e=>{K.simLux=luxFrom(e.target.value);$('luxv').textContent=K.simLux.toFixed(2)};
+['wt:temp','wr:rain','ws:wind','wd:dir'].forEach(s=>{const[i,k]=s.split(':');$(i).oninput=e=>{K[k]=+e.target.value;K.src='manual'}});
+$('ad').onchange=e=>{K.ad=e.target.checked;if(!K.ad&&K.adOn){K.adOn=false;K.setEffect(K.pre||'normal')}};$('adt').onchange=e=>K.adT=+e.target.value;
+$('lw').onchange=e=>{K.liveW=e.target.checked;if(K.liveW&&K.wActive)K.pollW(0)};
+$('tm').onchange=e=>{const v=e.target.value,n=simNow();if(v==='live')sim={speed:'live',base:0,real:0};else sim={speed:+v,base:n,real:Date.now()}};
+$('tt').onchange=e=>{const[h,m]=e.target.value.split(':'),d=new Date(simNow());d.setHours(+h,+m,0,0);const sp=$('tm').value;sim={speed:sp==='live'?0:+sp,base:d.getTime(),real:Date.now()};if(sp==='live')$('tm').value='0'};
+setInterval(()=>{if(!K)return;const d=new Date(simNow());if(document.activeElement!==$('tt'))$('tt').value=d.toTimeString().slice(0,5);
+ $('luxv').textContent=K.simLux.toFixed(2);const dg=v=>v==null||isNaN(v)?'–':(+v).toFixed(1);
+ $('vt').textContent=dg(K.temp);$('vw').textContent=dg(K.wind);$('vr').textContent=dg(K.rain);$('vd').textContent=COMP[Math.round(((K.dir%360)+360)%360/22.5)%16];
+ $('vl').textContent=K.sensor&&K.lux>=0?dg(K.lux):'–';$('vb').textContent=K.sensor&&K.lux>=0?Math.round(K.lastB):'–';
+ const pz=K.wOn&&K.paused,age=K.wUpdated?(Date.now()-K.wUpdated)/1000:null;['vt','vw','vr','vd'].forEach(i=>$(i).parentNode.style.opacity=pz?.45:1);
+ $('wst').textContent=pz?' (paused'+(age==null?'':', '+(age<90?Math.round(age)+' s':age<5400?Math.round(age/60)+' min':Math.round(age/3600)+' h')+' old')+')':''},1000);
+let face='#000000';try{face=localStorage.getItem('wk_fp')||face}catch(e){}$('fp').value=face;
+$('fp').oninput=e=>{face=e.target.value;try{localStorage.setItem('wk_fp',face)}catch(e){}};
+// layout: collapse cards, clock-only, fullscreen, pop-out
+document.querySelectorAll('.card h3').forEach(h=>h.onclick=()=>h.parentNode.classList.toggle('closed'));
+const only=()=>document.body.classList.toggle('only'),full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
+$('bh').onclick=only;$('bf').onclick=()=>{full();document.body.classList.add('only')};
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key=='h'||e.key=='H')only();if(e.key=='f'||e.key=='F'){full();document.body.classList.add('only')}});
+let pw=null,pt=null;$('po').onclick=()=>{if(pw&&!pw.closed){pw.focus();return}pw=window.open('','wkclock','width=560,height=560');if(!pw){msg('Pop-up blocked: allow pop-ups for this page.');return}
+ pw.document.title='Woordklok';pw.document.body.style.cssText='margin:0;background:#000;display:flex;height:100vh;align-items:center;justify-content:center';
+ pw.document.body.innerHTML='<canvas id="c" width="560" style="max-width:100vw;max-height:100vh"></canvas>';const c=pw.document.getElementById('c'),x=c.getContext('2d');
+ clearInterval(pt);pt=setInterval(()=>{if(!pw||pw.closed){clearInterval(pt);return}if(K)paint(c,x)},33);document.body.classList.add('only')};
+// config handling
+const dl=(n,t)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=n;a.click()};
+$('bap').onclick=boot;$('dg').onclick=()=>dl('config_gen.toml',$('tg').value);$('dl').onclick=()=>dl('config_loc.toml',$('tl').value);
+$('bld').onclick=()=>$('fi').click();
+$('fi').onchange=async e=>{for(const f of e.target.files){const t=await f.text();(/\[WORDS/.test(t)?$('tg'):$('tl')).value=t}boot()};
+(async()=>{let g,l;try{g=localStorage.getItem('wk_g');l=localStorage.getItem('wk_l')}catch(e){}
+ if(!g||!l){try{g=await(await fetch('config_gen.toml')).text();l=await(await fetch('config_loc.toml')).text()}catch(e){}}
+ if(g&&l){$('tg').value=g;$('tl').value=l;boot()}else msg('Click "Load files…" and select config_gen.toml and config_loc.toml from your repo.')})();
+</script></body></html>
